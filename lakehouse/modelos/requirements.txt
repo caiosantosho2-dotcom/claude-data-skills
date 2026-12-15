@@ -1,0 +1,17 @@
+# requirements.txt — modelo da skill /lakehouse.
+# Origem: C:\Dashboard_Lakehouse\requirements.txt (commit 6a3b3c8), decisões G6, G58, G59.
+# Só o que o código e os testes importam, com a versão TRAVADA (==). Versões do ambiente de referência do projeto de
+# origem (Windows, Python 3.14.7, dez/2026): confira se ainda instalam antes de usar e, se mudar alguma, registre.
+# Instalação reprodutível, depois de gerar o constraints.txt (pip freeze do venv que funcionou):
+#   pip install -r requirements.txt -c constraints.txt
+# Jupyter e o resto do ambiente de desenvolvimento vão num requirements-dev.txt separado (que começa com
+# "-r requirements.txt"), com o que só existe no Windows marcado: pywinpty==X ; sys_platform == "win32".
+deltalake==1.6.6
+duckdb==2.0.0
+pyarrow==26.0.0
+PyYAML==6.0.3
+pytest==9.2.0
+# gold e exportação (/metricas):
+jsonschema==4.26.0
+# pandas, numpy, scikit-learn, scipy, statsmodels: só se a gold tiver modelos (/analise); trave as versões do projeto
+# de onde o código estatístico vier, para os números baterem.

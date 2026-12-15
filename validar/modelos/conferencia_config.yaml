@@ -1,0 +1,32 @@
+# Trecho para o config.yaml (e o config.example.yaml) do projeto: seção de conferência.
+# Gabarito = número de fonte independente e congelada (relatório anterior, painel publicado numa tag, cálculo aprovado).
+# Comparação por igualdade nas casas publicadas. Tolerância só com motivo escrito.
+
+# Pasta do gabarito congelado (cópia que não muda; nunca a pasta viva que recebe a própria saída).
+# Sempre em paths.gabarito, o mesmo lugar que as skills /lakehouse e /metricas usam.
+paths:
+  gabarito: data/gabarito/<origem_versao>
+
+# Sem lakehouse: seção na raiz. Com lakehouse/métricas: a mesma seção mora em gold.conferencia (skill /metricas),
+# com o MESMO formato de exceção.
+conferencia:
+
+  # Caminho 2: números recalculados por SQL próprio direto da fonte e comparados com o valor esperado.
+  gabaritos:
+    - {nome: total_linhas_limpas, valor: 0, casas: 0}       # trocar pelos números reais
+    - {nome: ticket_medio_base,   valor: 0.0, casas: 4}
+    - {nome: taxa_desconto_base,  valor: 0.0, casas: 6}
+
+  # Sanity check: faixas plausíveis de negócio (ordem de grandeza, não precisão).
+  faixas:
+    ticket_medio: [5, 200]
+    itens_por_compra: [1, 60]
+    taxa_desconto: [0, 0.6]
+
+  # Diferenças aceitas: só com motivo e o ID da decisão no documento de decisões. Fora daqui = FALHA.
+  # Formato único nas skills /validar e /metricas: verificacao, coluna (opcional), decisao, motivo.
+  excecoes:
+    - verificacao: "<nome da verificação ou do arquivo comparado, ex.: kpis_base.json>"
+      coluna: "<opcional: coluna, quando a comparação é de arquivo>"
+      decisao: "<ID, ex.: G35>"
+      motivo: "<por que a diferença está certa>"

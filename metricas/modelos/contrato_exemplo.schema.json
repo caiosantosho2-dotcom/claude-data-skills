@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Modelo da skill /metricas (vai para contracts/kpis.schema.json; vale para kpis_<periodo>.json). Origem: C:\\Dashboard_Lakehouse\\contracts\\departamentos.schema.json (commit 6a3b3c8). O que adaptar: colunas, tipos, faixas e nulos. additionalProperties false: coluna a mais ou com nome errado falha. Fração em 0-1 com minimum/maximum. Coluna que pode faltar (sem ano anterior) aceita null de propósito.",
+  "title": "kpis_<periodo>.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["grao", "linhas"],
+  "properties": {
+    "grao": {"type": "string", "minLength": 1},
+    "linhas": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["categoria", "pedidos", "faturamento", "ticket_medio", "itens_por_pedido",
+                     "faturamento_variacao_pct", "participacao_pct", "amostra_pequena"],
+        "properties": {
+          "categoria": {"type": "string", "minLength": 1},
+          "pedidos": {"type": "integer", "minimum": 0},
+          "faturamento": {"type": "number"},
+          "ticket_medio": {"type": ["number", "null"]},
+          "itens_por_pedido": {"type": ["number", "null"]},
+          "faturamento_variacao_pct": {"type": ["number", "null"]},
+          "participacao_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+          "amostra_pequena": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

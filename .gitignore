@@ -1,0 +1,12 @@
+# Só as skills de dados entram no git; o resto da pasta é do app (lixeira, sincronização).
+/*
+!/.gitignore
+!/README.md
+!/perfil/
+!/limpeza/
+!/analise/
+!/validar/
+!/lakehouse/
+!/metricas/
+__pycache__/
+*.pyc

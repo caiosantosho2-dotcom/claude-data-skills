@@ -1,0 +1,75 @@
+# Seção `limpeza` do config.yaml (modelo da skill /limpeza).
+# Copie para o config.yaml do projeto (e para o config.example.yaml, sem caminhos pessoais).
+# Cada regra aqui vem de uma linha APROVADA da tabela "Regras candidatas" do docs/perfil_<base>.md
+# e tem uma decisão no documento de decisões (o ID vai no motivo, para achar o porquê).
+
+duckdb:
+  memory_limit: "1GB"           # notebook com pouca memória
+  threads: 2
+
+limpeza:
+  base: vendas_loja             # nome da base: relatório em docs/limpeza_<base>.md
+  limite_rejeicao: 0.01         # rejeição acima disso numa tabela para o processo (pode ser sobrescrito por tabela)
+  saida:
+    pasta: data/clean           # limpas em <pasta>/<tabela>; rejeitados em <pasta>/_rejected/<tabela>
+    formato: parquet            # parquet | delta
+    lote: 100000                # linhas por lote ao gravar em Delta
+  # relatorio: docs/limpeza_vendas_loja.md   (padrão: docs/limpeza_<base>.md)
+
+  parametros:                   # viram variáveis do DuckDB: getvariable('day_max') nas condições
+    day_min: 1
+    day_max: 711
+    data_base: {valor: "2016-01-01", tipo: DATE}
+    departamentos_fora: [KIOSK-GAS, MISC SALES TRAN]   # lista vira VARCHAR[]
+
+  tabelas:
+    - tabela: orders              # snake_case, inglês, o mais perto do original
+      origem: {formato: csv, caminho: data/raw/orders.csv}   # csv | parquet | delta (lido como TEXTO)
+      # origem: {formato: csv, caminho: ..., opcoes: {delim: ";"}}    # opções extras do read_csv
+      rastreio: []                          # colunas passadas como vieram (ex.: [_data_carga])
+      colunas:                              # origem -> nome novo + tipo. Dinheiro: DECIMAL(18,4), nunca DOUBLE
+        - {origem: ORDER_ID, nome: order_id, tipo: BIGINT}
+        - {origem: DAY, nome: day, tipo: INTEGER}
+        - {origem: QUANTITY, nome: quantity, tipo: INTEGER}
+        - {origem: AMOUNT, nome: amount, tipo: "DECIMAL(18,4)"}
+        - {origem: DISCOUNT, nome: discount, tipo: "DECIMAL(18,4)"}
+        - {origem: TRANS_TIME, nome: trans_time, tipo: INTEGER, descartar: true}   # usado só nas derivadas
+        - {origem: STORE_NAME, nome: store_name, tipo: VARCHAR}
+        # código que parece número (CEP, UPC) fica VARCHAR: número perde zero à esquerda
+      correcoes:                            # ação "corrigir": o fato é válido, a forma não. Cada uma é contada.
+        - regra: store_name_upper
+          coluna: store_name
+          condicao: "store_name <> upper(store_name)"
+          valor: "upper(store_name)"
+          motivo: "nome de loja com caixa misturada; padronizado em maiúsculas (D07)"
+      derivadas:                            # calculadas depois das correções
+        - {nome: trans_hour, expressao: "trans_time // 100"}
+        - {nome: trans_minute, expressao: "trans_time % 100"}
+      obrigatorias: [order_id, day]        # nulas -> null_key
+      chave: []                             # fato: vazio (grão provado por teste). Dimensão: a chave -> duplicate_key
+      rejeicoes:                            # ação "rejeitar", NA ORDEM: a primeira que falhar é o motivo da linha
+        - regra: out_of_range
+          condicao: "day NOT BETWEEN getvariable('day_min') AND getvariable('day_max') OR trans_hour > 23 OR trans_minute > 59"
+          motivo: "dia ou horário fora da faixa válida (D08)"
+        - regra: negative_amount
+          condicao: "amount < 0"
+          motivo: "valor de venda negativo; devolução não existe nesta base (D09)"
+        - regra: quantity_zero
+          condicao: "quantity = 0"
+          motivo: "quantidade zero: registro vazio, não venda (D10)"
+      marcacoes:                            # ação "manter e sinalizar": coluna booleana nova; condição nula fica nula
+        - nome: is_free_item
+          condicao: "amount = 0 AND quantity > 0"
+          motivo: "brinde: valor zero com quantidade (D11)"
+        - nome: is_refund_discount
+          condicao: "discount > 0"
+          motivo: "desconto positivo = estorno (D12)"
+      # limite_rejeicao: 0.02               # só com decisão registrada
+
+    - tabela: item
+      origem: {formato: csv, caminho: data/raw/item.csv}
+      colunas:
+        - {origem: ITEM_ID, nome: item_id, tipo: BIGINT}
+        - {origem: CATEGORY, nome: category, tipo: VARCHAR}
+      obrigatorias: []
+      chave: [item_id]                   # chave repetida: TODAS as linhas vão para rejeitados (nada de dedupe)

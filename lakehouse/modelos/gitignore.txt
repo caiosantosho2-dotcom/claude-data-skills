@@ -1,0 +1,24 @@
+# .gitignore — modelo da skill /lakehouse (copiar como .gitignore na raiz do projeto).
+# Origem: C:\Dashboard_Lakehouse\.gitignore (commit 6a3b3c8).
+# Dados, lake, exportação, ambiente e config com caminhos pessoais NUNCA vão para o git.
+
+# config com caminhos desta máquina (o config.example.yaml é que vai para o git)
+config.yaml
+# segredos
+.env
+secrets.toml
+.claude/settings.local.json
+
+# ambiente
+venv/
+__pycache__/
+.ipynb_checkpoints/
+.pytest_cache/
+
+# dados e lake (inclui o gabarito congelado, que mora em data/gabarito/)
+data/
+lake/
+*.duckdb
+
+# exportação: com a barra na frente. Sem ela, "export/" também esconderia sql/gold/export/.
+/export/

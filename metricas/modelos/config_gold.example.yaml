@@ -1,0 +1,33 @@
+# config_gold.example.yaml — trecho da seção `gold` para o config.example.yaml (modelo da skill /metricas).
+# Origem: C:\Dashboard_Lakehouse\config.example.yaml, seção gold (commit 6a3b3c8), decisões G27, G39, G40, G44.
+# O que adaptar: tudo marcado "exemplo". Junte com a seção gold que a skill /lakehouse já criou (fontes, semente).
+# Regra: NENHUM número de regra no SQL. Período, offset, limite de amostra e lista moram aqui.
+
+paths:
+  export: export/saida            # JSONs (fora do git; .gitignore com /export/)
+  contratos: contracts            # <contrato>.schema.json de cada arquivo + manifest.schema.json
+  gabarito: data/gabarito/v1      # gabarito CONGELADO (tag/commit), fora do git; nunca a pasta viva do consumidor
+
+gold:
+  semente: 42
+  fontes:                         # view na conexão -> tabela da silver (lidas pelo _delta_log)
+    fact_orders: context/sales/fact_orders
+    dim_entity: context/product/dim_entity
+  fonte_principal: fact_orders    # a versão dela vai para o controle; a exportação recusa gold de outra versão
+  metricas:
+    periodos:                     # exemplo; filtro global: todos terminam no fim dos dados; um só sem tamanho (base)
+      - {periodo: 7d, dias: 7}
+      - {periodo: 30d, dias: 30}
+      - {periodo: base, dias: null}
+    variaveis:                    # viram SET VARIABLE (tipo pelo valor: int -> BIGINT, float -> DOUBLE, lista -> VARCHAR[])
+      offset_dias: 364            # ano anterior = mesmo dia - 364 (cai no mesmo dia da semana)
+      min_pedidos: 100            # KPI com menos pedidos = amostra pequena (o painel avisa)
+  exportacao:
+    versao_contrato: "1.0"        # muda quando um contrato muda; o consumidor confere
+    limite_bytes: 1572864         # 1,5 MB: orçamento do que o navegador baixa
+  conferencia:
+    gabaritos:                    # caminho 2: número esperado, recalculado por SQL próprio direto da silver
+      - {nome: ticket_medio_base, valor: 29.3813, casas: 4}     # exemplo
+    excecoes: []                  # caminho 1: diferença com o gabarito que TEM explicação (também no doc. de decisões)
+      # formato único das skills /validar e /metricas: verificacao, coluna (opcional), decisao, motivo
+      # - {verificacao: kpis_base.json, coluna: descricao, decisao: G35, motivo: "texto mudou de propósito"}

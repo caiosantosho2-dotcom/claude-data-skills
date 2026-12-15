@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Modelo da skill /metricas (vai para contracts/manifest.schema.json). Origem: C:\\Dashboard_Lakehouse\\contracts\\manifest.schema.json (commit 6a3b3c8), decisões G36, G57. O que adaptar: as seções de parâmetros que o consumidor lê (períodos, janelas). O manifest diz o que foi gerado, de onde (commit e versões das fontes) e confere cada arquivo (bytes, sha256, linhas).",
+  "title": "manifest.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["versao_contrato", "gerado_em", "commit", "commit_sujo", "fontes_versoes", "base_hash", "periodos", "arquivos"],
+  "properties": {
+    "versao_contrato": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},
+    "gerado_em": {"type": "string", "minLength": 1},
+    "commit": {"type": ["string", "null"]},
+    "commit_sujo": {"type": ["boolean", "null"]},
+    "fontes_versoes": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+    "base_hash": {"type": "string", "minLength": 12, "maxLength": 12},
+    "pipeline_etapas": {"type": ["string", "null"]},
+    "periodos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["periodo", "inicio", "fim"],
+        "properties": {
+          "periodo": {"type": "string"},
+          "inicio": {"type": "integer"},
+          "fim": {"type": "integer"}
+        }
+      }
+    },
+    "arquivos": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nome", "bytes", "sha256", "linhas"],
+        "properties": {
+          "nome": {"type": "string"},
+          "bytes": {"type": "integer", "minimum": 1},
+          "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+          "linhas": {"type": "integer", "minimum": 0}
+        }
+      }
+    }
+  }
+}

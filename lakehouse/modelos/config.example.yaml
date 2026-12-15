@@ -1,0 +1,89 @@
+# config.example.yaml — modelo da skill /lakehouse.
+# Origem: C:\Dashboard_Lakehouse\config.example.yaml (commit 6a3b3c8), seções paths, duckdb, bronze e silver.
+# O que adaptar: TUDO o que está marcado "exemplo". Este arquivo vai para o git; o config.yaml (cópia com os caminhos
+# desta máquina) fica fora. Nenhum número de regra no código: ele mora aqui.
+
+paths:                          # relativos à pasta deste arquivo (os testes usam uma pasta temporária)
+  raw: data/raw
+  lake: lake
+  export: export/saida          # JSONs do consumidor (fora do git); /metricas
+  contratos: contracts          # .schema.json de cada arquivo exportado; /metricas
+  gabarito: data/gabarito/v1    # gabarito CONGELADO para a conferência (fora do git); /validar
+
+duckdb:                         # máquina com pouca memória
+  memory_limit: "1GB"
+  threads: 2
+
+bronze:
+  batch_rows: 100000            # linhas por lote do DuckDB para o Delta
+  fuso: America/Sao_Paulo       # _data_carga = data LOCAL neste fuso, nunca a de UTC
+  tabelas:                      # exemplo: colunas = cabeçalho REAL do CSV, na mesma ordem
+    - tabela: orders
+      arquivo: orders.csv
+      colunas: [ORDER_ID, ENTITY_ID, DAY, QUANTITY, AMOUNT]
+    - tabela: entity
+      arquivo: entity.csv
+      colunas: [ENTITY_ID, CATEGORY, DESCRIPTION]
+
+# Silver: reconstruída por inteiro a cada execução a partir da carga mais recente da bronze.
+# Tabela nova = declarar aqui (+ um SQL em sql/silver/, se for da context) e rodar.
+silver:
+  batch_rows: 100000
+  limite_rejeicao: 0.01         # rejeitados (ou órfãos no -1) acima disso numa tabela param a execução
+  variaveis:                    # viram SET VARIABLE; o SQL lê getvariable('nome'). Exemplo:
+    - {nome: day_min, valor: 1, tipo: INTEGER}
+    - {nome: day_max, valor: 365, tipo: INTEGER}
+    - {nome: categorias_fora, valor: [SERVICE, FEE], tipo: "VARCHAR[]"}
+
+  # clean: MESMO formato de tabela da skill /limpeza (colunas, derivadas, obrigatorias, chave, marcacoes e
+  # rejeicoes com regra + condicao + motivo); aqui a origem é a tabela da bronze. Rejeitados: _regra + _motivo.
+  # A ação "corrigir" (correcoes) da /limpeza não está neste modelo: se o perfil pedir, acrescente no silver_build.
+  # clean: uma tabela por arquivo da bronze. Regras globais aplicadas pelo código, nesta ordem (1 motivo por linha):
+  #   invalid_number (TRY_CAST falhou) -> null_key (obrigatorias + chave nulas) -> rejeicoes (em ordem) -> duplicate_key
+  # Condições SQL usam os nomes novos, já tipados (e as derivadas). Condição que dá NULL não rejeita.
+  clean:
+    - tabela: orders
+      origem: orders
+      colunas:
+        - {origem: ORDER_ID, nome: order_id, tipo: BIGINT}
+        - {origem: ENTITY_ID, nome: entity_id, tipo: BIGINT}
+        - {origem: DAY, nome: day, tipo: INTEGER}
+        - {origem: QUANTITY, nome: quantity, tipo: INTEGER}
+        - {origem: AMOUNT, nome: amount, tipo: "DECIMAL(18,4)"}   # dinheiro: DECIMAL, nunca DOUBLE
+      derivadas: []             # ex.: {nome: hour, expressao: "trans_time // 100"}
+      obrigatorias: [order_id, entity_id, day]
+      chave: []                 # fato: o grão é provado por teste, não pela chave da clean
+      rejeicoes:                # só DEPOIS do perfil da bronze; cada uma com a contagem no documento de decisões
+        - {regra: out_of_range, condicao: "day NOT BETWEEN getvariable('day_min') AND getvariable('day_max')", motivo: "dia fora da faixa válida (D08)"}
+        - {regra: negative_amount, condicao: "amount < 0", motivo: "valor negativo sem significado de devolução (D09)"}
+        - {regra: quantity_zero, condicao: "quantity = 0", motivo: "quantidade zero: registro vazio, não venda (D10)"}
+      marcacoes:                # linha estranha mas legítima: fica, marcada
+        - {nome: is_free_item, condicao: "amount = 0 AND quantity > 0"}
+
+    - tabela: entity
+      origem: entity
+      colunas:
+        - {origem: ENTITY_ID, nome: entity_id, tipo: BIGINT}
+        - {origem: CATEGORY, nome: category, tipo: VARCHAR}
+        - {origem: DESCRIPTION, nome: description, tipo: VARCHAR}
+      obrigatorias: []
+      chave: [entity_id]        # dimensão: chave repetida -> TODAS as linhas dela vão para _rejected
+
+  # context: star schema a partir da clean, na ordem da lista (dimensões antes do fato).
+  # Cada SQL enxerga a clean como clean_<tabela> e as já montadas pelo nome curto (ex.: dim_entity).
+  context:
+    - {tabela: product/dim_entity, sql: sql/silver/dim_entity.sql, chave: [entity_id]}
+    - tabela: sales/fact_orders
+      sql: sql/silver/fact_orders.sql
+      chave: []
+      grao_de: orders           # linhas de clean_orders = linhas do fato
+      pre_condicoes: []         # ex.: {nome: dia com duas semanas, sql: "SELECT count(*) FROM (...)"} -> tem de dar 0
+      contagens:                # registradas no controle; orfaos: true -> acima de limite_rejeicao = erro
+        - {nome: orfaos_entity, orfaos: true, sql: "SELECT count(*) FROM fact_orders WHERE entity_id = -1"}
+
+# gold: ver a skill /metricas (seção gold.metricas, gold.exportacao, gold.conferencia).
+gold:
+  semente: 42                   # toda aleatoriedade com semente fixa: a gold sai idêntica entre rodadas
+  fontes:                       # tabelas da silver que a gold lê (nome da view -> caminho na silver)
+    fact_orders: context/sales/fact_orders
+    dim_entity: context/product/dim_entity
